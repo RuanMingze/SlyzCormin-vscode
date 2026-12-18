@@ -27,7 +27,8 @@ export class SlyzLanguageClient implements vscode.Disposable {
 
   constructor(
     private readonly resolveExecutable: () => string | undefined,
-    private readonly describeMissing: string
+    private readonly describeMissing: string,
+    private readonly describeActive: () => string
   ) {
     this.output = vscode.window.createOutputChannel('SlyzCormin 语言服务器');
   }
@@ -99,6 +100,9 @@ export class SlyzLanguageClient implements vscode.Disposable {
     this.starting = (async () => {
       const client = this.buildClient(exe);
       this.client = client;
+      /* 先把"用的是哪一份工具"写进输出通道：诊断行为异常时，
+       * 版本错配是最常见的原因，这行是第一现场。 */
+      this.output.appendLine(`[slyzcormin] ${this.describeActive()}`);
       try {
         await client.start();
       } catch (error) {

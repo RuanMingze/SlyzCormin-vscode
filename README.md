@@ -45,21 +45,41 @@ SaylterOS 的 SLYZ 语言支持与开发面板。这个扩展本身不含语言�
 带 `screen` 块的应用会在无头宿主上跑到界面循环就停下，退出码 125，面板会说明
 "界面效果请到 SaylterOS 桌面里验证"，而不是假装运行成功。
 
-## 前置条件
+## 开箱即用
 
-1. 在 SaylterOS 仓库里跑一次 `build.ps1`，得到：
-   - `build/slyz3c.exe`
-   - `build/slyzhost.exe`
-   - `build/slyzfs2.slys`
-2. 三者与工作区在同一棵树里时，扩展会自动找到它们；否则用下面的设置项指定。
+扩展自带 `bin/win32-x64/` 下的完整工具链（约 740 KB）：
+
+| 文件 | 作用 |
+| --- | --- |
+| `slyz3c.exe` | 编译器 + 语言服务器 |
+| `slyzhost.exe` | SlyzFS 读写与本机运行后端 |
+| `slyzfs2.slys` | SlyzFS v2 文件系统本体（Slyz 语言编译出的裸机模块） |
+
+装上就能用：不需要 clone SaylterOS，不需要装 MSYS2，也不需要跑任何构建脚本。
+第一次打开 SlyzFS 面板时点「新建」，直接生成一块 32MB 的磁盘（C/R/D 三个卷就绪），
+马上就能浏览和读写。
+
+工具查找顺序：
+
+1. 设置项（`slyzcormin.slyz3c.path` 等，显式指定优先）
+2. **SaylterOS 源码主仓**的 `build/` —— 只有打开的确实是主仓时才生效
+   （同时存在 `src/kernel/slyzvm3.c` 与 `build.ps1`），普通项目里的同名文件不会被采用
+3. 自带的 `bin/win32-x64/`
+4. `PATH`
+
+第 2 条是给改编译器的人准备的：把 SaylterOS 仓库作为工作区打开，就会自动用你刚编出来的
+那份，不用手填路径。
+
+平台说明：当前只随包发布 Windows x64 产物。`slyzhost` 需要把 `.slys` 裸机模块加载进本
+进程执行 x86-64 代码，其他平台没有对应实现，此时会回退到工作区构建或 PATH。
 
 ## 设置
 
 | 设置项 | 说明 |
 | --- | --- |
-| `slyzcormin.slyz3c.path` | `slyz3c` 的绝对路径 |
-| `slyzcormin.slyzhost.path` | `slyzhost` 的绝对路径 |
-| `slyzcormin.slyzfs.modulePath` | `slyzfs2.slys` 的绝对路径 |
+| `slyzcormin.slyz3c.path` | 覆盖自带的 `slyz3c` |
+| `slyzcormin.slyzhost.path` | 覆盖自带的 `slyzhost` |
+| `slyzcormin.slyzfs.modulePath` | 覆盖自带的 `slyzfs2.slys` |
 | `slyzcormin.languageServer.enable` | 是否启动语言服务 |
 | `slyzcormin.run.workRoot` | 运行时应用的根目录（对应 `C:\`），默认工作区根 |
 | `slyzcormin.run.maxSteps` | 单次运行的虚拟机步数上限 |
@@ -78,12 +98,23 @@ SaylterOS 的 SLYZ 语言支持与开发面板。这个扩展本身不含语言�
 
 ```bash
 pnpm install
-pnpm run compile      # 产出 dist/extension.js
-pnpm run typecheck    # 类型检查
-pnpm run package      # 产出 .vsix
+node scripts/bundle-tools.mjs --repo <SaylterOS 路径>   # 把工具链复制进 bin/
+pnpm run typecheck                                     # 类型检查
+pnpm run package                                       # 产出 win32-x64 的 .vsix
 ```
 
+`bundle-tools.mjs` 会对复制进来的二进制做**能力探测**：`slyz3c` 必须认识 `lsp` 子命令，
+`slyzhost` 必须报告自己是 SlyzFS v2。任何一项不过就拒绝打包——这条检查是被真事故逼出来
+的：`build/` 里曾经躺着一个 LSP 实现之前的旧编译器，名字对、体积也正常，装进包里却让
+语言服务完全无法启动。
+
 `media/` 下的 `fs.js` / `run.js` 是 Webview 脚本，不参与打包，保持原样便于调试。
+
+后端契约测试（需要 SaylterOS 的构建产物）：
+
+```bash
+node scripts/smoke.mjs --repo <SaylterOS 路径>
+```
 
 ## 许可证
 

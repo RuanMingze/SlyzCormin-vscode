@@ -2,7 +2,7 @@
   "name": "slyzcormin",
   "displayName": "SlyzCormin",
   "description": "SLYZ 语言支持与 SaylterOS 开发面板：实时诊断、语义高亮、SlyzFS v2 卷浏览器、本机运行 SLYZ 应用。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "saylter",
   "license": "SEE LICENSE IN LICENSE.txt",
   "engines": {
@@ -210,8 +210,9 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
+    "bundle": "node scripts/bundle-tools.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "package": "node esbuild.mjs --production && vsce package --no-dependencies",
+    "package": "node scripts/check-bundle.mjs && node esbuild.mjs --production && vsce package --no-dependencies --target win32-x64",
     "vscode:prepublish": "node esbuild.mjs --production"
   },
   "devDependencies": {

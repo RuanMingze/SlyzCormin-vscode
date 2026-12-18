@@ -1,0 +1,13 @@
+# SlyzCormin 自带的宿主工具链
+#
+# 这些文件由 scripts/bundle-tools.mjs 从 SaylterOS 仓库复制而来，
+# 不要手工编辑。更新方式：在 SaylterOS 里重建，然后重新跑一次
+#   node scripts/bundle-tools.mjs --repo <SaylterOS 路径>
+
+source_repo: d:\Desktop\Ruanftrix\SaylterOS
+source_commit: cfc8f024ac510c10e03d81283b3a684fb6c2bc18
+bundled_at: 2026-12-18T13:46:18.544Z
+
+slyz3c.exe	228869 bytes
+slyzhost.exe	465763 bytes
+slyzfs2.slys	65840 bytes

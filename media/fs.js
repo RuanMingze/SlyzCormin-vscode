@@ -19,6 +19,7 @@
   const dom = {
     diskName: el('disk-name'),
     btnPick: el('btn-pick'),
+    btnCreate: el('btn-create'),
     btnClose: el('btn-close'),
     volumeTabs: el('volume-tabs'),
     btnUp: el('btn-up'),
@@ -285,8 +286,9 @@
     if (state.phase === 'noimage') {
       dom.list.classList.add('hidden');
       showEmpty('还没有打开磁盘镜像',
-        '选择一块 SaylterOS 磁盘镜像（.img/.bin），或先用“格式化磁盘”新建一个。\n' +
-        '面板通过 slyzhost 加载 slyzfs2.slys 模块读写，和裸机内核用的是同一份文件系统。');
+        '点上面的「新建」直接生成一块 32MB 的 SlyzFS v2 磁盘（自动建好 C/R/D 三个卷），\n' +
+        '或者点「打开」选择已有的 SaylterOS 镜像。\n' +
+        '工具链随扩展一起安装，不需要先编译任何东西。');
       return;
     }
 
@@ -474,6 +476,10 @@
 
   dom.btnPick.addEventListener('click', function () {
     post({ type: 'pickImage' });
+  });
+
+  dom.btnCreate.addEventListener('click', function () {
+    post({ type: 'createImage' });
   });
 
   dom.btnClose.addEventListener('click', function () {

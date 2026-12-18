@@ -134,34 +134,118 @@ function firstExisting(candidates: string[]): string | undefined {
 }
 
 export class Toolchain {
-  /** slyz3c 的绝对路径。返回值用于诊断，找不到时由调用方报错。 */
-  resolveCompiler(): string | undefined {
-    const configured = vscode.workspace
-      .getConfiguration('slyzcormin')
-      .get<string>('slyz3c.path', '')
-      .trim();
+  constructor(private readonly extensionPath: string) {}
+
+  /**
+   * 扩展自带的工具目录。
+   *
+   * 当前只随包发布 Windows x64 版本：slyzhost 要把 .slys 裸机模块
+   * 加载进本进程执行 x86-64 代码，其他平台没有对应产物。平台不符时
+   * 返回 undefined，调用方会回退到工作区构建或 PATH。
+   */
+  private bundledDir(): string | undefined {
+    if (process.platform !== 'win32' || process.arch !== 'x64') return undefined;
+    const dir = path.join(this.extensionPath, 'bin', 'win32-x64');
+    try {
+      if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir;
+    } catch {
+      /* 目录存在但读不了（权限/被占用）时当作没有自带工具。 */
+    }
+    return undefined;
+  }
+
+  /** 是否随包带了工具链。面板用它决定要不要显示"需要先构建"的提示。 */
+  hasBundledTools(): boolean {
+    const dir = this.bundledDir();
+    if (dir === undefined) return false;
+    return fs.existsSync(path.join(dir, 'slyz3c.exe'));
+  }
+
+  /**
+   * 判断当前工作区是不是 SaylterOS 源码主仓。
+   *
+   * 这个判定是整套查找逻辑的关键。使用环境里不可能预先存在
+   * build/slyz3c.exe —— 新用户装的是一台干净的机器，只有扩展本身。
+   * 所以"去工作区找构建产物"绝不能作为通用路径：只要用户的项目里
+   * 恰好有个同名文件，就会静默用错版本。
+   *
+   * 这里用两个只有源码主仓才有的东西做双重确认：
+   *   src/kernel/slyzvm3.c  虚拟机的真源
+   *   build.ps1             整套构建脚本
+   * 两个同时存在，才认为"这是开发编译器的那个人在自己的仓库里"。
+   */
+  private isSaylterRepoWorkspace(): boolean {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    for (const folder of folders) {
+      if (folder.uri.scheme !== 'file') continue;
+      const root = folder.uri.fsPath;
+      try {
+        if (
+          fs.existsSync(path.join(root, 'src', 'kernel', 'slyzvm3.c')) &&
+          fs.existsSync(path.join(root, 'build.ps1'))
+        ) {
+          return true;
+        }
+      } catch {
+        /* 路径读不了就跳过，不影响其他工作区文件夹判定。 */
+      }
+    }
+    return false;
+  }
+
+  /**
+   * 统一的查找顺序：
+   *   1. 用户显式配置（他明确要用哪一份，尊重选择）
+   *   2. SaylterOS 源码主仓的 build/（开发者刚编出来的那份）
+   *   3. 扩展自带 bin/win32-x64（使用环境的唯一可靠来源）
+   *   4. PATH（最后的兜底）
+   *
+   * 注意 2 带严格前提：必须确认是源码主仓。普通项目里哪怕有
+   * build/slyz3c.exe 也不会被采用，避免版本错配这种最难查的问题。
+   */
+  private pick(
+    configuredPath: string,
+    buildName: string,
+    pathNames: string[]
+  ): string | undefined {
+    const configured = configuredPath.trim();
     if (configured.length > 0 && fs.existsSync(configured)) return configured;
 
-    const inWorkspace = firstExisting(workspaceCandidates(path.join('build', 'slyz3c.exe')));
-    if (inWorkspace) return inWorkspace;
+    if (this.isSaylterRepoWorkspace()) {
+      const inRepo = firstExisting(workspaceCandidates(path.join('build', buildName)));
+      if (inRepo !== undefined) return inRepo;
+    }
 
-    return findOnPath(['slyz3c']);
+    const bundled = this.bundledDir();
+    if (bundled !== undefined) {
+      const candidate = path.join(bundled, buildName);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+
+    return findOnPath(pathNames);
+  }
+
+  resolveCompiler(): string | undefined {
+    return this.pick(
+      vscode.workspace.getConfiguration('slyzcormin').get<string>('slyz3c.path', ''),
+      'slyz3c.exe',
+      ['slyz3c']
+    );
   }
 
   resolveHostTool(): string | undefined {
-    const configured = vscode.workspace
-      .getConfiguration('slyzcormin')
-      .get<string>('slyzhost.path', '')
-      .trim();
-    if (configured.length > 0 && fs.existsSync(configured)) return configured;
-
-    const inWorkspace = firstExisting(workspaceCandidates(path.join('build', 'slyzhost.exe')));
-    if (inWorkspace) return inWorkspace;
-
-    return findOnPath(['slyzhost']);
+    return this.pick(
+      vscode.workspace.getConfiguration('slyzcormin').get<string>('slyzhost.path', ''),
+      'slyzhost.exe',
+      ['slyzhost']
+    );
   }
 
-  /** slyzfs2.slys。slyzhost 也会自己找同目录，这里主要给报错信息用。 */
+  /**
+   * slyzfs2.slys 必须和 slyzhost 配对使用：模块是宿主加载的文件系统本体，
+   * 两者版本错配会直接导致卷挂载失败或解析出错误的目录结构。
+   * 因此优先取"宿主工具同目录"的那一份，而不是各自独立地找。
+   */
   resolveFsModule(): string | undefined {
     const configured = vscode.workspace
       .getConfiguration('slyzcormin')
@@ -169,15 +253,31 @@ export class Toolchain {
       .trim();
     if (configured.length > 0 && fs.existsSync(configured)) return configured;
 
-    const inWorkspace = firstExisting(workspaceCandidates(path.join('build', 'slyzfs2.slys')));
-    if (inWorkspace) return inWorkspace;
-
     const host = this.resolveHostTool();
-    if (host) {
+    if (host !== undefined) {
       const sibling = path.join(path.dirname(host), 'slyzfs2.slys');
       if (fs.existsSync(sibling)) return sibling;
     }
+
+    const bundled = this.bundledDir();
+    if (bundled !== undefined) {
+      const candidate = path.join(bundled, 'slyzfs2.slys');
+      if (fs.existsSync(candidate)) return candidate;
+    }
     return undefined;
+  }
+
+  /**
+   * 一句话说明当前实际用的是哪一份工具链。
+   * 写进语言服务器输出通道，排查"为什么诊断和同事不一样"时最先看这行。
+   */
+  describeActiveToolchain(): string {
+    const compiler = this.resolveCompiler();
+    if (compiler === undefined) return '工具链：未找到 slyz3c';
+    if (compiler.startsWith(this.extensionPath)) {
+      return `工具链：扩展自带（${compiler}）`;
+    }
+    return `工具链：外部（${compiler}）`;
   }
 
   /** 运行时的根目录：对应 SaylterOS 里的 C:\。 */
@@ -197,21 +297,47 @@ export class Toolchain {
 
   /** 收集"工具缺失"的完整说明，避免用户只看到一句失败。 */
   describeMissingCompiler(): string {
-    return [
-      '找不到 slyz3c。请任选一种方式：',
-      '  · 在 SaylterOS 仓库里跑 build.ps1 生成 build/slyz3c.exe；',
-      '  · 在设置 slyzcormin.slyz3c.path 里填写它的绝对路径；',
+    const platform = `${process.platform}-${process.arch}`;
+    const lines: string[] = ['找不到 slyz3c（SLYZ 编译器与语言服务器）。'];
+
+    if (this.hasBundledTools()) {
+      lines.push(
+        '扩展自带的编译器本应位于 bin/win32-x64 下，但没能读到——',
+        '可能是扩展目录权限异常，或文件被安全软件隔离。'
+      );
+    } else {
+      lines.push(`本扩展只自带 win32-x64 版本的工具链，当前平台是 ${platform}。`);
+    }
+
+    lines.push(
+      '可以任选一种方式补上：',
+      '  · 在 SaylterOS 仓库里跑 build.ps1，然后把该仓库作为工作区打开；',
+      '  · 在设置 slyzcormin.slyz3c.path 里填写绝对路径；',
       '  · 把 slyz3c 放进 PATH。'
-    ].join('\n');
+    );
+    return lines.join('\n');
   }
 
   describeMissingHostTool(): string {
-    return [
-      '找不到 slyzhost。它负责读写 SlyzFS v2 卷并在本机运行应用：',
-      '  · 在 SaylterOS 仓库里跑 build.ps1 生成 build/slyzhost.exe；',
-      '  · 在设置 slyzcormin.slyzhost.path 里填写它的绝对路径；',
+    const platform = `${process.platform}-${process.arch}`;
+    const lines: string[] = ['找不到 slyzhost（SlyzFS 读写与本机运行的后端）。'];
+
+    if (this.hasBundledTools()) {
+      lines.push(
+        '扩展自带的 slyzhost 本应位于 bin/win32-x64 下，但没能读到——',
+        '可能是扩展目录权限异常，或文件被安全软件隔离。'
+      );
+    } else {
+      lines.push(`本扩展只自带 win32-x64 版本的工具链，当前平台是 ${platform}。`);
+    }
+
+    lines.push(
+      '可以任选一种方式补上：',
+      '  · 在 SaylterOS 仓库里跑 build.ps1，然后把该仓库作为工作区打开；',
+      '  · 在设置 slyzcormin.slyzhost.path 里填写绝对路径；',
       '  · 把 slyzhost 放进 PATH。'
-    ].join('\n');
+    );
+    return lines.join('\n');
   }
 }
 

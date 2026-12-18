@@ -126,6 +126,9 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
         case 'pickImage':
           await this.pickImage();
           return;
+        case 'createImage':
+          await this.createImage();
+          return;
         case 'closeImage':
           this.imagePath = '';
           this.currentPath = '';
@@ -626,6 +629,53 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     await this.refresh();
   }
 
+  /**
+   * 从零创建一块磁盘镜像。
+   *
+   * 这是新用户的第一条路径：他机器上没有任何 SaylterOS 镜像，
+   * 光靠"打开镜像"永远进不去面板。这里让他选一个路径，直接生成
+   * 32MB 的镜像并格式化出 C/R/D 三个卷。
+   *
+   * 32MB 是 SlyzFS v2 的实用下限：一个卷要容纳 4MB 环形日志加 MFT，
+   * 再被分区表切成三份，小于这个数会在格式化阶段失败。
+   */
+  private async createImage(): Promise<void> {
+    const suggestedDir = this.tools.resolveWorkRoot() ?? os.homedir();
+    const destination = await vscode.window.showSaveDialog({
+      title: '新建 SlyzFS v2 磁盘镜像',
+      saveLabel: '创建',
+      defaultUri: vscode.Uri.file(path.join(suggestedDir, 'slyzfs.img')),
+      filters: {
+        磁盘镜像: ['img']
+      }
+    });
+    if (destination === undefined) return;
+
+    const target = destination.fsPath;
+    const previous = this.imagePath;
+
+    await this.setBusy(true, '正在创建并格式化镜像…');
+    try {
+      /* runFs 依赖 this.imagePath 拼参数，这里临时切到目标路径；
+       * 失败则回滚，避免面板停在一个不存在的镜像上。 */
+      this.imagePath = target;
+      try {
+        await this.runFs(['format', '--yes', '--sectors', '65536']);
+      } catch (error) {
+        this.imagePath = previous;
+        throw error;
+      }
+
+      this.currentPath = '';
+      this.volume = 'C';
+      this.lastError = '';
+      this.toast('success', `已创建 ${path.basename(target)}：32MB，C/R/D 三个卷就绪`);
+    } finally {
+      await this.setBusy(false, '');
+    }
+    await this.refresh();
+  }
+
   /* ============================================================
    * HTML
    * ============================================================ */
@@ -650,7 +700,8 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     <header class="toolbar">
       <div class="disk-line">
         <span id="disk-name" class="disk-name">未打开镜像</span>
-        <button id="btn-pick" class="btn btn-small" type="button">选择镜像</button>
+        <button id="btn-pick" class="btn btn-small" type="button" title="打开已有磁盘镜像">打开</button>
+        <button id="btn-create" class="btn btn-small" type="button" title="新建一块 32MB 的 SlyzFS v2 磁盘">新建</button>
         <button id="btn-close" class="btn btn-small btn-ghost" type="button" title="关闭当前镜像">关闭</button>
       </div>
       <div id="volume-tabs" class="volume-tabs" role="tablist"></div>

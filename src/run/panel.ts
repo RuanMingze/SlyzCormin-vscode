@@ -264,7 +264,7 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
     }
 
     const module = this.tools.resolveFsModule();
-    const workRoot = this.tools.resolveWorkRoot() ?? process.cwd();
+    const workRoot = await this.ensureWorkRoot();
     const maxSteps = vscode.workspace
       .getConfiguration('slyzcormin')
       .get<number>('run.maxSteps', 60000000);
@@ -310,6 +310,22 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
     this.handle.endInput();
     this.handle.kill();
     this.hint = '已请求停止';
+  }
+
+  /**
+   * 运行需要一个确定的根目录（对应 SaylterOS 里的 C:\）。
+   *
+   * 没有打开工作区时不能退到 process.cwd()：那是扩展宿主的工作目录，
+   * 通常是 VS Code 的安装目录，往那儿写文件既没意义也可能没权限。
+   * 改为在扩展的 globalStorage 下开一个专用目录，并确保它存在。
+   */
+  private async ensureWorkRoot(): Promise<string> {
+    const configured = this.tools.resolveWorkRoot();
+    if (configured !== undefined) return configured;
+
+    const fallback = path.join(this.context.globalStorageUri.fsPath, 'workroot');
+    await fs.promises.mkdir(fallback, { recursive: true });
+    return fallback;
   }
 
   /* ============================================================

@@ -19,7 +19,7 @@ import { SlyzRunPanel } from './run/panel';
 import { Toolchain } from './toolchain';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const tools = new Toolchain();
+  const tools = new Toolchain(context.extensionPath);
 
   const fsPanel = new SlyzFsPanel(context, tools);
   const runPanel = new SlyzRunPanel(context, tools);
@@ -35,7 +35,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const languageClient = new SlyzLanguageClient(
     () => tools.resolveCompiler(),
-    tools.describeMissingCompiler()
+    tools.describeMissingCompiler(),
+    () => tools.describeActiveToolchain()
   );
   context.subscriptions.push(languageClient);
 
