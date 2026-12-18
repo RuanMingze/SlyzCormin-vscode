@@ -1,0 +1,210 @@
+{
+  "name": "SLYZ",
+  "scopeName": "source.slyz3",
+  "fileTypes": [
+    "slyz3"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#module-calls"
+    },
+    {
+      "include": "#builtin-calls"
+    },
+    {
+      "include": "#entities"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.slyz3",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.slyz3",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.slyz3",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.slyz3",
+          "match": "\\b0[xX][0-9a-fA-F]+\\b"
+        },
+        {
+          "name": "constant.numeric.decimal.slyz3",
+          "match": "\\b\\d+\\b"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "meta.function.slyz3",
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.slyz3"
+            },
+            "2": {
+              "name": "entity.name.function.slyz3"
+            }
+          }
+        },
+        {
+          "name": "meta.state.slyz3",
+          "match": "\\b(state)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.slyz3"
+            },
+            "2": {
+              "name": "variable.other.global.slyz3"
+            }
+          }
+        },
+        {
+          "name": "meta.local.slyz3",
+          "match": "\\b(let)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.slyz3"
+            },
+            "2": {
+              "name": "variable.other.local.slyz3"
+            }
+          }
+        },
+        {
+          "name": "meta.block.screen.slyz3",
+          "match": "\\b(screen|style)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.block.slyz3"
+            }
+          }
+        },
+        {
+          "name": "meta.handler.slyz3",
+          "match": "\\b(on)\\s+(start|click|key|tick)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.handler.slyz3"
+            },
+            "2": {
+              "name": "entity.name.tag.event.slyz3"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.slyz3",
+          "match": "\\b(if|else|while|for|return|break|continue)\\b"
+        },
+        {
+          "name": "constant.language.slyz3",
+          "match": "\\b(true|false|nil)\\b"
+        },
+        {
+          "name": "keyword.operator.word.slyz3",
+          "match": "\\b(and|or|not)\\b"
+        }
+      ]
+    },
+    "module-calls": {
+      "patterns": [
+        {
+          "name": "support.function.module.slyz3",
+          "match": "\\b(fs|cfg|time|ui|win|gfx|os|part|img|ver|sys|mem|disk|audio|fault|event)\\.([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "variable.other.namespace.slyz3"
+            },
+            "2": {
+              "name": "entity.name.function.slyz3"
+            }
+          }
+        }
+      ]
+    },
+    "builtin-calls": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.slyz3",
+          "match": "\\b(println|print|eprint|upper|lower|len|str|int|substr|index_of|trim|replace|split|join|abs|min|max|random|typeof|push|pop|range|clamp|sign|hex|bin|ord|chr|load8|load16|load32|load64|store8|store16|store32|store64)\\b"
+        }
+      ]
+    },
+    "entities": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.slyz3",
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()"
+        },
+        {
+          "name": "variable.language.self.slyz3",
+          "match": "\\b(self|this)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.comparison.slyz3",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.logical.slyz3",
+          "match": "&&|\\|\\|"
+        },
+        {
+          "name": "keyword.operator.assignment.slyz3",
+          "match": "=(?!=)"
+        },
+        {
+          "name": "keyword.operator.arithmetic.slyz3",
+          "match": "[+\\-*/%]"
+        },
+        {
+          "name": "keyword.operator.bitwise.slyz3",
+          "match": "[&|^~]|<<|>>"
+        }
+      ]
+    }
+  }
+}

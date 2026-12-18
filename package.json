@@ -1,0 +1,227 @@
+{
+  "name": "slyzcormin",
+  "displayName": "SlyzCormin",
+  "description": "SLYZ 语言支持与 SaylterOS 开发面板：实时诊断、语义高亮、SlyzFS v2 卷浏览器、本机运行 SLYZ 应用。",
+  "version": "1.0.0",
+  "publisher": "saylter",
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "slyz",
+    "saylteros",
+    "slyzfs",
+    "lsp"
+  ],
+  "icon": "media/slyzcormin.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RuanMingze/SlyzCormin-vscode"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:slyz",
+    "onLanguage:slyzcode",
+    "onView:slyzcormin.fsBrowser",
+    "onView:slyzcormin.runner",
+    "workspaceContains:**/*.slyz3"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "slyz",
+        "aliases": [
+          "SLYZ",
+          "slyz3"
+        ],
+        "extensions": [
+          ".slyz3"
+        ],
+        "configuration": "./language-configuration-slyz3.json"
+      },
+      {
+        "id": "slyzcode",
+        "aliases": [
+          "SlyzCode",
+          "slyz v2"
+        ],
+        "extensions": [
+          ".slyzcode"
+        ],
+        "configuration": "./language-configuration-slyzcode.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "slyz",
+        "scopeName": "source.slyz3",
+        "path": "./syntaxes/slyz3.tmLanguage.json"
+      },
+      {
+        "language": "slyzcode",
+        "scopeName": "source.slyzcode",
+        "path": "./syntaxes/slyzcode.tmLanguage.json"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "slyzcormin",
+          "title": "SlyzCormin",
+          "icon": "media/slyzcormin-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "slyzcormin": [
+        {
+          "id": "slyzcormin.fsBrowser",
+          "name": "SlyzFS 浏览器",
+          "type": "webview",
+          "contextualTitle": "SlyzFS 浏览器"
+        },
+        {
+          "id": "slyzcormin.runner",
+          "name": "本机运行",
+          "type": "webview",
+          "contextualTitle": "本机运行 SLYZ"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "slyzcormin.compileFile",
+        "title": "编译当前 SLYZ 文件",
+        "category": "SlyzCormin",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "slyzcormin.runFile",
+        "title": "编译并在本机运行",
+        "category": "SlyzCormin",
+        "icon": "$(play)"
+      },
+      {
+        "command": "slyzcormin.restartLanguageServer",
+        "title": "重启语言服务器",
+        "category": "SlyzCormin"
+      },
+      {
+        "command": "slyzcormin.showLanguageServerOutput",
+        "title": "显示语言服务器输出",
+        "category": "SlyzCormin"
+      },
+      {
+        "command": "slyzcormin.refreshVolumes",
+        "title": "刷新 SlyzFS 卷",
+        "category": "SlyzCormin",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "slyzcormin.runFile",
+          "when": "resourceLangId == slyz",
+          "group": "navigation@1"
+        },
+        {
+          "command": "slyzcormin.compileFile",
+          "when": "resourceLangId == slyz",
+          "group": "navigation@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "slyzcormin.refreshVolumes",
+          "when": "view == slyzcormin.fsBrowser",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "slyzcormin.refreshVolumes",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SlyzCormin",
+      "properties": {
+        "slyzcormin.slyz3c.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "`slyz3c` 可执行文件的路径。留空时依次查找：工作区 `build/slyz3c.exe`、`PATH`。"
+        },
+        "slyzcormin.slyzhost.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "`slyzhost` 可执行文件的路径（SlyzFS 读写与本机运行的宿主后端）。留空时依次查找：工作区 `build/slyzhost.exe`、`PATH`。"
+        },
+        "slyzcormin.slyzfs.modulePath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "`slyzfs2.slys` 文件系统模块的路径。留空时依次查找：工作区 `build/slyzfs2.slys`、`slyzhost` 同目录。"
+        },
+        "slyzcormin.languageServer.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用基于 slyz3c lsp 的语言服务（诊断、补全、跳转、语义高亮、重命名）。"
+        },
+        "slyzcormin.run.workRoot": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "本机运行时应用的根目录（对应 SaylterOS 里的 `C:\\`）。留空时使用当前工作区根目录。"
+        },
+        "slyzcormin.run.maxSteps": {
+          "type": "number",
+          "default": 60000000,
+          "description": "单次运行允许执行的最大虚拟机步数，用于拦截死循环。"
+        },
+        "slyzcormin.run.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "调用 slyz3c compile 时附加的参数，例如 --icon。"
+        },
+        "slyzcormin.fs.defaultVolume": {
+          "type": "string",
+          "enum": [
+            "C",
+            "R",
+            "D"
+          ],
+          "default": "C",
+          "description": "打开镜像时默认展示的卷。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^2.32.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.5.3"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

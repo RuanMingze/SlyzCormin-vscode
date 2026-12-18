@@ -1,0 +1,64 @@
+name: build
+
+# 只做三件事：类型检查、打包、产出 .vsix。
+# 契约冒烟测试不在这里跑：它需要 SaylterOS 仓库构建出的 slyz3c / slyzhost /
+# slyzfs2.slys，跨仓拉取整套 C 工具链对 CI 来说成本过高，放在本地跑更合适
+# （node scripts/smoke.mjs --repo <SaylterOS 路径>）。
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: 类型检查与打包
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        run: pnpm exec tsc --noEmit
+
+      - name: 打包扩展
+        run: pnpm exec node esbuild.mjs --production
+
+      - name: 生成 .vsix
+        run: pnpm exec vsce package --no-dependencies
+
+      - name: 上传 .vsix
+        uses: actions/upload-artifact@v4
+        with:
+          name: slyzcormin-${{ github.sha }}
+          path: '*.vsix'
+          if-no-files-found: error
+          retention-days: 30

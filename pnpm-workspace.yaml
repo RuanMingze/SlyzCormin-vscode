@@ -1,0 +1,13 @@
+allowBuilds:
+  '@vscode/vsce-sign': set this to true or false
+  esbuild: set this to true or false
+  keytar: set this to true or false
+# pnpm 10 起，构建脚本白名单从 package.json 的 "pnpm" 字段搬到了这里。
+# 下面三个包必须在安装时执行构建脚本：
+#   esbuild          - 下载/链接平台对应的二进制，没有它打包直接失败
+#   @vscode/vsce-sign - vsce 打包 .vsix 时要用它的签名工具
+#   keytar            - vsce 发布凭证的安全存储
+onlyBuiltDependencies:
+  - esbuild
+  - '@vscode/vsce-sign'
+  - keytar

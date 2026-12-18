@@ -1,0 +1,14 @@
+.vscode/**
+src/**
+out/**
+node_modules/**
+.github/**
+esbuild.mjs
+tsconfig.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+*.vsix
+**/*.map
+**/*.ts
+.gitignore
+CHANGELOG.md

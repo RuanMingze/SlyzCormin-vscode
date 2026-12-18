@@ -1,0 +1,225 @@
+/*
+ * run.css - 本机运行面板样式
+ * ------------------------------------------------------------
+ * 终端区用等宽字体、保留空白、按流分别上色。所有颜色走主题变量，
+ * 不写死，保证亮色主题下也读得清。
+ */
+
+:root {
+  --slyz-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --slyz-accent: var(--vscode-button-background, #0e639c);
+  --slyz-accent-fg: var(--vscode-button-foreground, #ffffff);
+  --slyz-muted: var(--vscode-descriptionForeground, rgba(160, 160, 160, 0.9));
+  --slyz-danger: var(--vscode-errorForeground, #f14c4c);
+  --slyz-ok: var(--vscode-testing-iconPassed, #4ec9b0);
+  --slyz-term-bg: var(--vscode-terminal-background, transparent);
+  --slyz-row-hover: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+  --slyz-input-bg: var(--vscode-input-background, rgba(255, 255, 255, 0.08));
+  --slyz-input-border: var(--vscode-input-border, rgba(128, 128, 128, 0.4));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--vscode-font-family, sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+  color: var(--vscode-foreground, #ccc);
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------------- 头部 ---------------- */
+
+.head {
+  flex: 0 0 auto;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--slyz-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.file-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.file-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.action-line {
+  display: flex;
+  gap: 6px;
+}
+
+.action-line .btn {
+  flex: 1 1 0;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.hint {
+  min-height: 14px;
+  font-size: 11px;
+  color: var(--slyz-muted);
+  line-height: 1.4;
+}
+
+.hint.error {
+  color: var(--slyz-danger);
+}
+
+.hint.ok {
+  color: var(--slyz-ok);
+}
+
+/* ---------------- 按钮 ---------------- */
+
+.btn {
+  padding: 4px 10px;
+  border: 1px solid var(--slyz-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 80ms ease-in-out;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--slyz-row-hover);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-small {
+  padding: 2px 8px;
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+
+.btn-ghost {
+  background: transparent;
+}
+
+.btn-primary {
+  background: var(--slyz-accent);
+  color: var(--slyz-accent-fg);
+  border-color: var(--slyz-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-danger {
+  color: var(--slyz-danger);
+  border-color: var(--slyz-danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(241, 76, 76, 0.15);
+}
+
+/* ---------------- 终端 ---------------- */
+
+.terminal {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 8px 10px;
+  background: var(--slyz-term-bg);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 12px);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.terminal .seg {
+  white-space: pre-wrap;
+}
+
+.terminal .seg.out {
+  color: var(--vscode-foreground, #ccc);
+}
+
+.terminal .seg.err {
+  color: var(--slyz-danger);
+}
+
+.terminal .seg.sys {
+  color: var(--slyz-muted);
+}
+
+.terminal .placeholder {
+  color: var(--slyz-muted);
+  font-style: italic;
+}
+
+/* ---------------- 输入行 ---------------- */
+
+.input-line {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--slyz-border);
+}
+
+.prompt {
+  color: var(--slyz-muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+}
+
+.stdin {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--slyz-input-border);
+  border-radius: 4px;
+  background: var(--slyz-input-bg);
+  color: inherit;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  user-select: text;
+}
+
+.stdin:focus {
+  outline: 1px solid var(--slyz-accent);
+  outline-offset: -1px;
+}
+
+.stdin:disabled {
+  opacity: 0.5;
+}
