@@ -53,14 +53,14 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('slyzcormin.runFile', async () => {
+    vscode.commands.registerCommand('slyzcormin.runFile', async (uri?: vscode.Uri) => {
       await vscode.commands.executeCommand('workbench.view.extension.slyzcormin');
-      await runPanel.runFromCommand();
+      await runPanel.runFromCommand(uri);
     }),
 
-    vscode.commands.registerCommand('slyzcormin.compileFile', async () => {
+    vscode.commands.registerCommand('slyzcormin.compileFile', async (uri?: vscode.Uri) => {
       await vscode.commands.executeCommand('workbench.view.extension.slyzcormin');
-      await runPanel.compileFromCommand();
+      await runPanel.compileFromCommand(uri);
     }),
 
     vscode.commands.registerCommand('slyzcormin.restartLanguageServer', async () => {

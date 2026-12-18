@@ -215,8 +215,16 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     return host;
   }
 
+  /**
+   * 拼一条 slyzhost fs 命令。
+   *
+   * 顺序不能动：slyzhost 的 main 把 argv[2] 当子命令，所以必须是
+   *   slyzhost fs <子命令> --image ... --module ...
+   * 曾经的写法是「选项在前、子命令在后」，结果 argv[2] 变成了 '--image'，
+   * 面板直接报「未知的 fs 子命令：'--image'」——用户一打开镜像就撞上。
+   */
   private baseArgs(): string[] {
-    const args: string[] = ['fs'];
+    const args: string[] = [];
     if (this.imagePath.length > 0) {
       args.push('--image', this.imagePath);
     }
@@ -227,9 +235,9 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     return args;
   }
 
-  private async runFs(extra: string[]): Promise<Record<string, unknown>> {
+  private async runFs(command: string, options: string[] = []): Promise<Record<string, unknown>> {
     const host = this.requireHost();
-    const args = [...this.baseArgs(), ...extra];
+    const args = ['fs', command, ...this.baseArgs(), ...options];
     const cwd = this.tools.resolveWorkRoot();
 
     const result = await execFileAsync(host, args, cwd);
@@ -305,7 +313,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     await this.setBusy(true, '正在读取卷…');
 
     try {
-      const volumesResult = await this.runFs(['volumes']);
+      const volumesResult = await this.runFs('volumes');
       this.volumes = SlyzFsPanel.readVolumes(volumesResult);
 
       const disk = volumesResult.disk;
@@ -335,8 +343,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
   }
 
   private async listPath(target: string): Promise<FsEntryInfo[]> {
-    const result = await this.runFs([
-      'list',
+    const result = await this.runFs('list', [
       '--volume',
       this.volume,
       '--path',
@@ -436,10 +443,9 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     const tempFile = path.join(tempDir, 'preview.bin');
 
     try {
-      const host = this.requireHost();
-      const args = [
-        ...this.baseArgs(),
-        'read',
+      /* 走 runFs 而不是手拼 argv：子命令必须在 --image 之前，
+       * 手拼时最容易把顺序写反（这正是一次真实事故的成因）。 */
+      await this.runFs('read', [
         '--volume',
         this.volume,
         '--path',
@@ -448,15 +454,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
         tempFile,
         '--max',
         String(PREVIEW_LIMIT)
-      ];
-      const result = await execFileAsync(host, args, this.tools.resolveWorkRoot());
-      const text = result.stdout.trim();
-      if (text.length > 0) {
-        const parsed = JSON.parse(text) as Record<string, unknown>;
-        if (parsed.ok !== true) {
-          throw new Error(typeof parsed.error === 'string' ? parsed.error : '读取失败');
-        }
-      }
+      ]);
 
       const buffer = await fs.promises.readFile(tempFile);
       const binary = SlyzFsPanel.looksBinary(buffer);
@@ -496,7 +494,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
     await this.setBusy(true, '正在创建目录…');
     try {
       const target = SlyzFsPanel.joinPath(this.currentPath, trimmed);
-      await this.runFs(['mkdir', '--volume', this.volume, '--path', target]);
+      await this.runFs('mkdir', ['--volume', this.volume, '--path', target]);
       this.toast('success', `已创建 ${target}`);
     } finally {
       await this.setBusy(false, '');
@@ -519,8 +517,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
       for (const uri of picked) {
         const name = path.basename(uri.fsPath);
         const target = SlyzFsPanel.joinPath(this.currentPath, name);
-        await this.runFs([
-          'write',
+        await this.runFs('write', [
           '--volume',
           this.volume,
           '--path',
@@ -552,8 +549,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
 
     await this.setBusy(true, '正在导出…');
     try {
-      await this.runFs([
-        'read',
+      await this.runFs('read', [
         '--volume',
         this.volume,
         '--path',
@@ -572,8 +568,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
 
     await this.setBusy(true, '正在删除…');
     try {
-      await this.runFs([
-        isDirectory ? 'rmdir' : 'remove',
+      await this.runFs(isDirectory ? 'rmdir' : 'remove', [
         '--volume',
         this.volume,
         '--path',
@@ -598,8 +593,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
 
     await this.setBusy(true, '正在重命名…');
     try {
-      await this.runFs([
-        'rename',
+      await this.runFs('rename', [
         '--volume',
         this.volume,
         '--path',
@@ -619,7 +613,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
 
     await this.setBusy(true, '正在格式化，这会重建分区表并清空三个卷…');
     try {
-      await this.runFs(['format', '--yes', '--sectors', '65536']);
+      await this.runFs('format', ['--yes', '--sectors', '65536']);
       this.currentPath = '';
       this.volume = 'C';
       this.toast('success', '已重建为全新的 SlyzFS v2 磁盘');
@@ -660,7 +654,7 @@ export class SlyzFsPanel implements vscode.WebviewViewProvider, vscode.Disposabl
        * 失败则回滚，避免面板停在一个不存在的镜像上。 */
       this.imagePath = target;
       try {
-        await this.runFs(['format', '--yes', '--sectors', '65536']);
+        await this.runFs('format', ['--yes', '--sectors', '65536']);
       } catch (error) {
         this.imagePath = previous;
         throw error;

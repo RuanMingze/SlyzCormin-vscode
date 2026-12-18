@@ -131,7 +131,9 @@ body {
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 11px;
   color: var(--slyz-muted);
-  direction: rtl;
+  /* 不要用 direction: rtl：它会把 "C:\" 渲染成 "\:C"，
+   * 卷标跑到了冒号后面。路径截断宁可丢掉末尾。 */
+  direction: ltr;
   text-align: left;
 }
 

@@ -90,14 +90,14 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
     void this.pushState();
   }
 
-  async runFromCommand(): Promise<void> {
-    this.setSource(undefined);
+  async runFromCommand(uri?: vscode.Uri): Promise<void> {
+    this.setSource(uri);
     await vscode.commands.executeCommand('slyzcormin.runner.focus');
     await this.run();
   }
 
-  async compileFromCommand(): Promise<void> {
-    this.setSource(undefined);
+  async compileFromCommand(uri?: vscode.Uri): Promise<void> {
+    this.setSource(uri);
     await vscode.commands.executeCommand('slyzcormin.runner.focus');
     await this.compile();
   }
@@ -138,19 +138,26 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
 
   private async pickFile(): Promise<void> {
     const picked = await vscode.window.showOpenDialog({
-      title: '选择要运行的 SLYZ 源文件',
+      title: '选择 SLYZ 源文件或已编译镜像',
       canSelectMany: false,
       canSelectFiles: true,
       canSelectFolders: false,
       filters: {
-        'SLYZ v3': ['slyz3'],
+        'SLYZ 源文件': ['slyz3'],
+        已编译镜像: ['slyz'],
         全部文件: ['*']
       }
     });
     if (picked === undefined || picked.length === 0) return;
     this.sourcePath = picked[0].fsPath;
     this.compiledPath = '';
+    this.hint = '';
     await this.pushState();
+  }
+
+  /** 是否选中了已编译好的 .slyz 镜像（直接运行，跳过编译）。 */
+  private isCompiledImage(filePath: string): boolean {
+    return filePath.toLowerCase().endsWith('.slyz');
   }
 
   /* ============================================================
@@ -169,9 +176,21 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
     if (this.sourcePath.length === 0) {
       this.setSource(undefined);
       if (this.sourcePath.length === 0) {
-        await this.emit('err', '还没有选择源文件。先打开一个 .slyz3 文件，或点击“选择文件”。');
+        await this.emit('err', '还没有选择文件。先打开一个 .slyz3，或点“选择文件”挑一个源码/镜像。');
         return false;
       }
+    }
+
+    /* 选中已经是 .slyz 时不该再编译：这个文件就是编译产物。
+     * 直接点“运行”会走 run() 的镜像分支，只有单独点“仅编译”才会到这里。 */
+    if (this.isCompiledImage(this.sourcePath)) {
+      this.hint = '这是已编译镜像，无需编译';
+      await this.emit(
+        'sys',
+        '当前选中的是已编译镜像（.slyz），点“运行”会直接执行它，不会重新编译。\n'
+      );
+      await this.pushState();
+      return false;
     }
 
     const exe = this.tools.resolveCompiler();
@@ -252,8 +271,23 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
       return;
     }
 
-    const ok = await this.compile();
-    if (!ok) return;
+    /* 两条路：给源码就先编译，给 .slyz 就直接跑。
+     * 用户手里常常已经有编好的镜像（比如 build/apps/*.slyz），
+     * 强迫他绕回去找源文件是多余的。 */
+    let imagePath = '';
+    if (this.isCompiledImage(this.sourcePath)) {
+      imagePath = this.sourcePath;
+      await this.emit('sys', `› 直接运行已编译镜像 ${path.basename(imagePath)}\n`);
+    } else {
+      const ok = await this.compile();
+      if (!ok) return;
+      imagePath = this.compiledPath;
+    }
+
+    if (imagePath.length === 0) {
+      await this.emit('err', '没有可运行的镜像。\n');
+      return;
+    }
 
     const exe = this.tools.resolveHostTool();
     if (exe === undefined) {
@@ -269,12 +303,12 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
       .getConfiguration('slyzcormin')
       .get<number>('run.maxSteps', 60000000);
 
-    const args = ['run', '--file', this.compiledPath, '--workroot', workRoot];
+    const args = ['run', '--file', imagePath, '--workroot', workRoot];
     if (Number.isFinite(maxSteps) && maxSteps > 0) {
       args.push('--max-steps', String(Math.floor(maxSteps)));
     }
 
-    await this.emit('sys', `\n› slyzhost run ${path.basename(this.compiledPath)}（工作目录 ${workRoot}）\n`);
+    await this.emit('sys', `\n› slyzhost run ${path.basename(imagePath)}（工作目录 ${workRoot}）\n`);
     if (module !== undefined) {
       await this.emit('sys', `  文件系统模块：${path.basename(module)}\n`);
     }
@@ -342,8 +376,11 @@ export class SlyzRunPanel implements vscode.WebviewViewProvider, vscode.Disposab
 
     const running = this.handle !== undefined;
     const label = this.sourcePath.length > 0 ? path.basename(this.sourcePath) : '（未选择文件）';
-    const language =
-      this.sourcePath.toLowerCase().endsWith('.slyzcode') ? 'slyzcode' : 'slyz';
+
+    let language = 'slyz';
+    const lower = this.sourcePath.toLowerCase();
+    if (lower.endsWith('.slyz')) language = 'image';
+    else if (lower.endsWith('.slyzcode')) language = 'slyzcode';
 
     const message: RunStateMessage = {
       type: 'state',

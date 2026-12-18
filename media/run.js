@@ -101,7 +101,9 @@
   }
 
   function renderState() {
-    dom.fileLabel.textContent = state.fileLabel;
+    const kindTag =
+      state.sourceLanguage === 'image' ? '　（已编译镜像）' : '';
+    dom.fileLabel.textContent = state.fileLabel + kindTag;
     dom.fileLabel.title = state.file;
 
     dom.btnRun.disabled = state.compiling || state.running;

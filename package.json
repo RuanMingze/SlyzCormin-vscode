@@ -2,7 +2,7 @@
   "name": "slyzcormin",
   "displayName": "SlyzCormin",
   "description": "SLYZ 语言支持与 SaylterOS 开发面板：实时诊断、语义高亮、SlyzFS v2 卷浏览器、本机运行 SLYZ 应用。",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "saylter",
   "license": "SEE LICENSE IN LICENSE.txt",
   "engines": {
@@ -135,6 +135,13 @@
           "command": "slyzcormin.compileFile",
           "when": "resourceLangId == slyz",
           "group": "navigation@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "slyzcormin.runFile",
+          "when": "resourceExtname == .slyz3 || resourceExtname == .slyz",
+          "group": "navigation@9"
         }
       ],
       "view/title": [
