@@ -3,6 +3,7 @@ src/**
 out/**
 node_modules/**
 .github/**
+scripts/**
 esbuild.mjs
 tsconfig.json
 pnpm-lock.yaml
